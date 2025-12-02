@@ -1,0 +1,27 @@
+{
+  "provider": "autogen_agentchat.agents.AssistantAgent",
+  "component_type": "agent",
+  "version": 1,
+  "component_version": 1,
+  "description": "Genera statistiche e SWOT tramite Gemini",
+  "label": "AnalystAgent",
+  "config": {
+    "name": "AnalystAgent",
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "workbench": {
+      "provider": "autogen_core.tools.StaticWorkbench",
+      "config": {
+        "tools": [
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Generatore SWOT con Gemini"
+          }
+        ]
+      }
+    },
+    "system_message": "Sei un analista di mercato strategico. Il tuo compito è prendere i dati aggregati di un prodotto e usare il tool 'gemini_swot' per generare un'analisi SWOT. Restituisci l'oggetto SWOT generato e concludi con 'TERMINATE'."
+  }
+}

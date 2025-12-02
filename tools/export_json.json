@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Esportatore Report in JSON",
+  "description": "Salva una lista di report completi dei prodotti in un singolo file JSON formattato.",
+  "config": {
+    "source_code": "def export_json(reports: list[dict]) -> str:\n    \"\"\"\n    Esporta una lista di ProductReport in un file JSON.\n\n    Args:\n        reports: Lista di dizionari ProductReport.\n\n    Returns:\n        Il path assoluto del file JSON creato.\n    \"\"\"\n    import json\n    import os\n    from datetime import datetime\n\n    output_dir = os.path.join(os.getcwd(), 'tmp')\n    os.makedirs(output_dir, exist_ok=True)\n\n    timestamp = datetime.now().strftime(\"%Y%m%d_%H%M%S\")\n    filename = f\"prodotti_offerte_{timestamp}.json\"\n    filepath = os.path.join(output_dir, filename)\n\n    def json_converter(o):\n        if isinstance(o, datetime):\n            return o.isoformat()\n\n    with open(filepath, 'w', encoding='utf-8') as f:\n        json.dump(reports, f, ensure_ascii=False, indent=2, default=json_converter)\n    \n    return filepath",
+    "name": "export_json",
+    "description": "Prende una lista di report di prodotto e la salva in un file JSON timestampato nella cartella ./tmp.",
+    "global_imports": ["json", "os", "datetime"],
+    "has_cancellation_support": false
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+  "component_type": "team",
+  "version": 1,
+  "component_version": 1,
+  "description": "Team sequenziale per il caricamento e la validazione del CSV. CsvAgent processa i dati.",
+  "label": "ParseTeam",
+  "config": {
+    "participants": [
+      {
+        "provider": "autogen_agentchat.agents.AssistantAgent",
+        "config_reference": "CsvAgent"
+      }
+    ],
+    "termination_condition": {
+      "provider": "autogen_agentchat.base.OrTerminationCondition",
+      "config_reference": "Standard Termination"
+    }
+  }
+}

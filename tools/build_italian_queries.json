@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Costruttore Query Italiane",
+  "description": "Genera una lista di query di ricerca ottimizzate per il mercato italiano a partire da un oggetto prodotto.",
+  "config": {
+    "source_code": "def build_italian_queries(product_row: dict) -> list[str]:\n    \"\"\"\n    Crea query di ricerca a partire da un ProductRow.\n\n    Args:\n        product_row: Un dizionario che rappresenta un ProductRow.\n\n    Returns:\n        Una lista di stringhe di ricerca (GTIN e titolo + brand).\n    \"\"\"\n    from pydantic_models import ProductRow\n    \n    product = ProductRow(**product_row)\n    queries = []\n    # Aggiungi query per ogni GTIN\n    if product.gtins:\n        queries.extend(product.gtins)\n    \n    # Aggiungi una query di fallback con titolo e brand\n    if product.title and product.brand:\n        queries.append(f\\\"{product.title}\\\" \\\"{product.brand}\\\"\")\n        \n    return list(set(queries)) # Rimuovi duplicati",
+    "name": "build_italian_queries",
+    "description": "Usa questo tool per generare query di ricerca (GTIN, titolo+brand) per un dato prodotto, da usare con le API di ricerca.",
+    "global_imports": ["pydantic_models"],
+    "has_cancellation_support": false
+  }
+}

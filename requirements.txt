@@ -1,0 +1,17 @@
+# Core
+autogenstudio
+pydantic
+
+# API Clients
+requests
+google-generativeai
+serpapi
+searchapi-client
+
+# Data & Reporting
+pandas
+weasyprint
+jinja2
+
+# Environment
+python-dotenv

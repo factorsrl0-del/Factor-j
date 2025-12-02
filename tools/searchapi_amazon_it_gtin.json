@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Ricerca Amazon Italia per GTIN (SearchApi)",
+  "description": "Cerca un prodotto su Amazon.it usando il suo codice GTIN e restituisce le offerte trovate.",
+  "config": {
+    "source_code": "def searchapi_amazon_it_gtin(gtin: str) -> list[dict]:\n    \"\"\"\n    Cerca offerte per un GTIN su Amazon (Italia) tramite SearchApi.\n\n    Args:\n        gtin: Il codice GTIN del prodotto.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un'Offerta.\n    \"\"\"\n    import os\n    from searchapi_client import SearchApi\n    from datetime import datetime\n    from pydantic_models import Offer\n\n    api_key = os.getenv(\"SEARCHAPI_API_KEY\", \"YOUR_SEARCHAPI_KEY_HERE\")\n    if api_key == \"YOUR_SEARCHAPI_KEY_HERE\":\n        return [{\"error\": \"SEARCHAPI_API_KEY non configurata.\"}]\n\n    client = SearchApi(api_key)\n    params = {\n        'engine': 'amazon_search',\n        'q': gtin,\n        'country': 'it'\n    }\n    results = client.search(params)\n    \n    offers_list = []\n    amazon_results = results.get(\"results\", [])\n\n    for item in amazon_results:\n        try:\n            price_cents = int(item.get(\"price\", 0) * 100)\n            if price_cents == 0:\n                continue # Salta prodotti senza prezzo\n\n            shipping_cents = 0 \n\n            offer = Offer(\n                marketplace=\"amazon\",\n                seller_name=\"Amazon IT\",\n                seller_url=\"https://www.amazon.it\",\n                product_url=item.get(\"url\", \"http://example.com\"),\n                price_cents=price_cents,\n                shipping_cents=shipping_cents,\n                total_cents=price_cents + shipping_cents,\n                availability=item.get(\"availability\", \"Disponibile\"),\n                condition=\"new\",\n                scraped_at=datetime.now()\n            )\n            offers_list.append(offer.dict())\n        except (ValueError, TypeError, AttributeError):\n            continue\n\n    return offers_list",
+    "name": "searchapi_amazon_it_gtin",
+    "description": "Interroga l'API di Amazon di SearchApi per trovare offerte relative a un codice GTIN specifico su amazon.it.",
+    "global_imports": ["os", "searchapi_client", "datetime", "pydantic_models"],
+    "has_cancellation_support": false
+  }
+}

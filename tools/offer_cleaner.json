@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Pulitore Offerte",
+  "description": "Filtra una lista di offerte in base a criteri come range di prezzo, condizione del prodotto e nazionalità del venditore.",
+  "config": {
+    "source_code": "def offer_cleaner(offers: list[dict], product_row: dict, condition: str = 'new') -> list[dict]:\n    \"\"\"\n    Filtra una lista di offerte.\n\n    Args:\n        offers: Lista di dizionari Offer.\n        product_row: Dizionario ProductRow di riferimento.\n        condition: Condizione desiderata ('new' o 'refurbished').\n\n    Returns:\n        Lista di dizionari Offer filtrata.\n    \"\"\"\n    from pydantic_models import Offer, ProductRow\n\n    product = ProductRow(**product_row)\n    cleaned_offers = []\n    \n    if product.price_max == 0:\n        price_upper_bound = float('inf')\n    else:\n        price_upper_bound = product.price_max * 1.5\n\n    price_lower_bound = product.price_min * 0.5\n\n    allowed_conditions = [\"new\"]\n    if condition == 'refurbished':\n        allowed_conditions.extend([\"refurbished\", \"open_box\"])\n\n    for offer_dict in offers:\n        try:\n            offer = Offer(**offer_dict)\n            \n            if not (price_lower_bound <= offer.total_cents <= price_upper_bound):\n                continue\n            \n            if offer.condition not in allowed_conditions:\n                continue\n            \n            cleaned_offers.append(offer.dict())\n        except Exception as e:\n            continue\n            \n    return cleaned_offers",
+    "name": "offer_cleaner",
+    "description": "Applica filtri a una lista di offerte per rimuovere quelle non pertinenti (fuori prezzo, condizione errata, etc.) basandosi sul prodotto di riferimento.",
+    "global_imports": ["pydantic_models"],
+    "has_cancellation_support": false
+  }
+}

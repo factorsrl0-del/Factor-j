@@ -1,0 +1,35 @@
+{
+  "provider": "autogen_agentchat.base.OrTerminationCondition",
+  "component_type": "termination",
+  "version": 1,
+  "component_version": 1,
+  "description": "Condizione di terminazione che interrompe il workflow quando un agente dice 'TERMINATE' o dopo un massimo di 15 messaggi.",
+  "label": "Standard Termination",
+  "config": {
+    "conditions": [
+      {
+        "provider": "autogen_agentchat.conditions.TextMentionTermination",
+        "component_type": "termination",
+        "version": 1,
+        "component_version": 1,
+        "description": "Termina la conversazione se viene menzionato il testo 'TERMINATE'.",
+        "label": "TextMentionTermination",
+        "config": {
+          "text": "TERMINATE"
+        }
+      },
+      {
+        "provider": "autogen_agentchat.conditions.MaxMessageTermination",
+        "component_type": "termination",
+        "version": 1,
+        "component_version": 1,
+        "description": "Termina la conversazione dopo un massimo di 15 messaggi.",
+        "label": "MaxMessageTermination",
+        "config": {
+          "max_messages": 15,
+          "include_agent_event": false
+        }
+      }
+    ]
+  }
+}
