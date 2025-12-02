@@ -1,0 +1,37 @@
+{
+  "provider": "autogen_agentchat.teams.SelectorGroupChat",
+  "component_type": "team",
+  "version": 1,
+  "component_version": 1,
+  "description": "Workflow orchestratore per l'intero processo Competitor-IT. Gestisce la sequenza dei team specializzati, dal parsing del CSV al report finale.",
+  "label": "Competitor-IT Workflow Completo",
+  "config": {
+    "participants": [
+      {
+        "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+        "config_reference": "ParseTeam"
+      },
+      {
+        "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+        "config_reference": "CollectionTeam"
+      },
+      {
+        "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+        "config_reference": "AnalysisTeam"
+      },
+      {
+        "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+        "config_reference": "ReportTeam"
+      }
+    ],
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "termination_condition": {
+      "provider": "autogen_agentchat.base.OrTerminationCondition",
+      "config_reference": "Standard Termination"
+    },
+    "selector_prompt": "Sei l'orchestratore del workflow 'Competitor-IT'. Il tuo compito è selezionare il prossimo team specializzato da attivare in base allo stato della conversazione. I team disponibili sono:\n{roles}.\n\nSEQUENZA OPERATIVA:\n1.  **Inizio**: Se la conversazione è appena iniziata e contiene i dati di un CSV, seleziona **ParseTeam**.\n2.  **Dati Pronti**: Se ParseTeam ha terminato e ha restituito una lista di prodotti, seleziona **CollectionTeam**.\n3.  **Offerte Raccolte**: Se CollectionTeam ha terminato e ha restituito una lista di offerte e statistiche, seleziona **AnalysisTeam**.\n4.  **Analisi Completa**: Se AnalysisTeam ha terminato e ha restituito un'analisi SWOT, seleziona **ReportTeam** per generare i file finali.\n\nLeggi la conversazione e seleziona il prossimo team da {participants}. Restituisci solo il nome del team.\n\n{history}\n\nSeleziona il prossimo team da {participants}:"
+  }
+}
