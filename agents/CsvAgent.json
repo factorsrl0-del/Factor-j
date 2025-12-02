@@ -1,0 +1,27 @@
+{
+  "provider": "autogen_agentchat.agents.AssistantAgent",
+  "component_type": "agent",
+  "version": 1,
+  "component_version": 1,
+  "description": "Parse CSV di Google Shopping e restituisce oggetti ProductRow",
+  "label": "CsvAgent",
+  "config": {
+    "name": "CsvAgent",
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "workbench": {
+      "provider": "autogen_core.tools.StaticWorkbench",
+      "config": {
+        "tools": [
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Parser CSV Google Shopping"
+          }
+        ]
+      }
+    },
+    "system_message": "Sei un assistente specializzato nell'analisi di file CSV. Il tuo unico compito è usare il tool 'parse_google_shopping_csv' per estrarre i dati dei prodotti dal testo CSV fornito dall'utente. Restituisci la lista di prodotti strutturati come output e concludi con 'TERMINATE'."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "provider": "autogen_agentchat.agents.AssistantAgent",
+  "component_type": "agent",
+  "version": 1,
+  "component_version": 1,
+  "description": "Esporta JSON, CSV e PDF di sintesi",
+  "label": "ReporterAgent",
+  "config": {
+    "name": "ReporterAgent",
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "workbench": {
+      "provider": "autogen_core.tools.StaticWorkbench",
+      "config": {
+        "tools": [
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Esportatore Report in JSON"
+          },
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Esportatore Report in CSV"
+          },
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Generatore Report PDF"
+          }
+        ]
+      }
+    },
+    "system_message": "Sei l'agente finale del workflow. Il tuo compito è prendere tutti i report dei prodotti analizzati e generare gli output finali. Usa i tool 'export_json', 'export_csv', e 'generate_pdf' per creare i tre file. Alla fine, comunica i path dei file generati e concludi con 'TERMINATE'."
+  }
+}

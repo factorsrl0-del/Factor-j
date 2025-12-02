@@ -1,0 +1,20 @@
+{
+  "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+  "component_type": "team",
+  "version": 1,
+  "component_version": 1,
+  "description": "Team per l'analisi strategica dei dati raccolti, inclusa la generazione di SWOT.",
+  "label": "AnalysisTeam",
+  "config": {
+    "participants": [
+      {
+        "provider": "autogen_agentchat.agents.AssistantAgent",
+        "config_reference": "AnalystAgent"
+      }
+    ],
+    "termination_condition": {
+      "provider": "autogen_agentchat.base.OrTerminationCondition",
+      "config_reference": "Standard Termination"
+    }
+  }
+}

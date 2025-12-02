@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Ordinatore Offerte",
+  "description": "Ordina una lista di offerte in base al costo totale (prezzo + spedizione) in ordine crescente.",
+  "config": {
+    "source_code": "def rank_offers(offers: list[dict]) -> list[dict]:\n    \"\"\"\n    Ordina le offerte per costo totale crescente.\n\n    Args:\n        offers: Lista di dizionari Offer.\n\n    Returns:\n        La lista di offerte ordinata.\n    \"\"\"\n    return sorted(offers, key=lambda o: o.get('total_cents', float('inf')))",
+    "name": "rank_offers",
+    "description": "Usa questo tool per ordinare una lista di offerte dal più economico al più costoso basandosi sul prezzo totale (prodotto + spedizione).",
+    "global_imports": [],
+    "has_cancellation_support": false
+  }
+}

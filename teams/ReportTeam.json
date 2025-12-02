@@ -1,0 +1,20 @@
+{
+  "provider": "autogen_agentchat.teams.RoundRobinGroupChat",
+  "component_type": "team",
+  "version": 1,
+  "component_version": 1,
+  "description": "Team finale responsabile della generazione di tutti i report (JSON, CSV, PDF).",
+  "label": "ReportTeam",
+  "config": {
+    "participants": [
+      {
+        "provider": "autogen_agentchat.agents.AssistantAgent",
+        "config_reference": "ReporterAgent"
+      }
+    ],
+    "termination_condition": {
+      "provider": "autogen_agentchat.base.OrTerminationCondition",
+      "config_reference": "Standard Termination"
+    }
+  }
+}

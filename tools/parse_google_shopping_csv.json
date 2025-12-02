@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Parser CSV Google Shopping",
+  "description": "Elabora il contenuto testuale di un file CSV esportato da Google Merchant Center e lo converte in una lista di oggetti prodotto strutturati.",
+  "config": {
+    "source_code": "def parse_google_shopping_csv(csv_content: str) -> list[dict]:\n    \"\"\"\n    Analizza una stringa CSV da Google Shopping e la converte in una lista di ProductRow.\n\n    Args:\n        csv_content: Il contenuto testuale del file CSV.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un ProductRow.\n    \"\"\"\n    import csv\n    import io\n    from pydantic_models import ProductRow\n\n    product_rows = []\n    # Rimuovi le prime righe di metadati se presenti\n    lines = csv_content.strip().split('\\n')\n    start_line = 0\n    for i, line in enumerate(lines):\n        if line.startswith('Ranking popolarità,Titolo,Brand,'):\n            start_line = i\n            break\n    \n    csv_data = '\\n'.join(lines[start_line:])\n    \n    reader = csv.DictReader(io.StringIO(csv_data))\n    \n    for row in reader:\n        try:\n            # Converte i prezzi in centesimi, gestendo valori non numerici\n            price_min_str = ''.join(filter(str.isdigit, row.get('Fascia di prezzo minima', '0')))\n            price_max_str = ''.join(filter(str.isdigit, row.get('Fascia di prezzo massima', '0')))\n\n            gtins = [gtin.strip() for gtin in row.get('GTIN', '').split(' ') if gtin.strip().isdigit()]\n            if not gtins:\n                continue # Salta i prodotti senza un GTIN valido\n\n            product = ProductRow(\n                rank=int(row.get('Ranking popolarità', 0)),\n                title=row.get('Titolo', ''),\n                brand=row.get('Brand', ''),\n                availability=row.get('Disponibilità', ''),\n                price_min=int(price_min_str) if price_min_str else 0,\n                price_max=int(price_max_str) if price_max_str else 0,\n                currency=row.get('Valuta della fascia di prezzo', 'EUR'),\n                gtins=gtins\n            )\n            product_rows.append(product.dict())\n        except (ValueError, TypeError) as e:\n            # Ignora le righe malformate\n            print(f\"Riga ignorata a causa di un errore di parsing: {row} - Errore: {e}\")\n            continue\n            \n    return product_rows",
+    "name": "parse_google_shopping_csv",
+    "description": "Usa questo tool per elaborare il contenuto di un CSV proveniente da Google Shopping. Prende il testo del CSV come input e restituisce una lista strutturata di prodotti.",
+    "global_imports": ["csv", "io", "pydantic_models"],
+    "has_cancellation_support": false
+  }
+}

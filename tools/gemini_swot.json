@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Generatore SWOT con Gemini",
+  "description": "Utilizza il modello AI Gemini per generare un'analisi SWOT (Punti di Forza, Debolezze, Opportunità, Minacce) basata sui dati di un prodotto e delle relative offerte di mercato.",
+  "config": {
+    "source_code": "def gemini_swot(report_snapshot_json: str) -> dict:\n    \"\"\"\n    Genera un'analisi SWOT utilizzando l'API di Google Gemini.\n\n    Args:\n        report_snapshot_json: Una stringa JSON contenente i dati del prodotto e le offerte.\n\n    Returns:\n        Un dizionario SWOT.\n    \"\"\"\n    import os\n    import json\n    import google.generativeai as genai\n    from pydantic_models import SWOT\n\n    api_key = os.getenv(\"GEMINI_API_KEY\", \"YOUR_GEMINI_API_KEY_HERE\")\n    if api_key == \"YOUR_GEMINI_API_KEY_HERE\":\n        return {\"error\": \"GEMINI_API_KEY non configurata.\"}\n\n    genai.configure(api_key=api_key)\n    model = genai.GenerativeModel('gemini-pro')\n\n    prompt = f\\\"\"\"\n    Sei un analista e-commerce per il mercato italiano.\n    Analizza i seguenti dati JSON che rappresentano un prodotto e le offerte dei competitor.\n    Il tuo compito è generare una breve analisi SWOT in formato JSON.\n\n    Dati di input:\n    {report_snapshot_json}\n\n    Fornisci l'output esclusivamente nel seguente formato JSON, con 2-3 punti per categoria, in italiano:\n    {{\n      \\\"strengths\\\": [\\\"...\\\"],\n      \\\"weaknesses\\\": [\\\"...\\\"],\n      \\\"opportunities\\\": [\\\"...\\\"],\n      \\\"threats\\\": [\\\"...\\\"]\n    }}\n    \"\"\"\n    try:\n        response = model.generate_content(prompt)\n        cleaned_response = response.text.strip().replace('```json', '').replace('```', '').strip()\n        swot_data = json.loads(cleaned_response)\n        return SWOT(**swot_data).dict()\n    except Exception as e:\n        return SWOT(\n            strengths=[\"Analisi non disponibile.\"],\n            weaknesses=[\"Impossibile generare l'analisi SWOT.\"],\n            opportunities=[\"Verificare la connettività con l'API Gemini.\"],\n            threats=[f\"Dettaglio errore: {str(e)}\"]\n        ).dict()",
+    "name": "gemini_swot",
+    "description": "Invia i dati di un prodotto e delle sue offerte a Google Gemini per ottenere un'analisi SWOT automatica in formato JSON.",
+    "global_imports": ["os", "json", "google.generativeai", "pydantic_models"],
+    "has_cancellation_support": false
+  }
+}

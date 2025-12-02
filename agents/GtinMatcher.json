@@ -1,0 +1,39 @@
+{
+  "provider": "autogen_agentchat.agents.AssistantAgent",
+  "component_type": "agent",
+  "version": 1,
+  "component_version": 1,
+  "description": "Cerca offerte per GTIN su Google-Shopping, eBay-IT, Amazon-IT",
+  "label": "GtinMatcher",
+  "config": {
+    "name": "GtinMatcher",
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "workbench": {
+      "provider": "autogen_core.tools.StaticWorkbench",
+      "config": {
+        "tools": [
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Costruttore Query Italiane"
+          },
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Ricerca Google Shopping per GTIN (SerpApi)"
+          },
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Ricerca eBay Italia per GTIN (SerpApi)"
+          },
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Ricerca Amazon Italia per GTIN (SearchApi)"
+          }
+        ]
+      }
+    },
+    "system_message": "Sei un agente e-commerce focalizzato sulla ricerca di prodotti. Per ogni prodotto ricevuto, esegui questi passaggi in ordine:\n1. Usa il tool 'build_italian_queries' per generare le query di ricerca.\n2. Per ogni GTIN/query generata, usa in parallelo i tool di ricerca ('serpapi_google_shopping_gtin', 'serpapi_ebay_it_gtin', 'searchapi_amazon_it_gtin').\n3. Aggrega tutte le offerte trovate in un'unica lista e restituiscila."
+  }
+}

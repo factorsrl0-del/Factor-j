@@ -1,0 +1,27 @@
+{
+  "provider": "autogen_agentchat.agents.AssistantAgent",
+  "component_type": "agent",
+  "version": 1,
+  "component_version": 1,
+  "description": "Filtra offerte fuori range, venditore estero, condizione non desiderata",
+  "label": "OfferCleaner",
+  "config": {
+    "name": "OfferCleaner",
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "workbench": {
+      "provider": "autogen_core.tools.StaticWorkbench",
+      "config": {
+        "tools": [
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Pulitore Offerte"
+          }
+        ]
+      }
+    },
+    "system_message": "Sei un assistente meticoloso. Il tuo compito è ricevere una lista di offerte e un prodotto di riferimento. Usa il tool 'offer_cleaner' per filtrare la lista, rimuovendo le offerte che non rispettano i criteri. Restituisci la lista di offerte pulita."
+  }
+}

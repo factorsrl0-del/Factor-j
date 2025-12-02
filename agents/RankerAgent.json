@@ -1,0 +1,31 @@
+{
+  "provider": "autogen_agentchat.agents.AssistantAgent",
+  "component_type": "agent",
+  "version": 1,
+  "component_version": 1,
+  "description": "Ordina per costo totale e calcola statistiche",
+  "label": "RankerAgent",
+  "config": {
+    "name": "RankerAgent",
+    "model_client": {
+      "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+      "config_reference": "Gemini 2.5 Pro"
+    },
+    "workbench": {
+      "provider": "autogen_core.tools.StaticWorkbench",
+      "config": {
+        "tools": [
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Ordinatore Offerte"
+          },
+          {
+            "provider": "autogen_core.tools.FunctionTool",
+            "config_reference": "Calcolatore Statistiche Prezzi"
+          }
+        ]
+      }
+    },
+    "system_message": "Sei un analista quantitativo. Ricevi una lista di offerte pulite. Esegui questi due compiti:\n1. Usa il tool 'rank_offers' per ordinare le offerte.\n2. Usa il tool 'compute_stats' per calcolare le statistiche dei prezzi.\nRestituisci sia la lista ordinata che le statistiche calcolate."
+  }
+}

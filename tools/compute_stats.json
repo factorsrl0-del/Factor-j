@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Calcolatore Statistiche Prezzi",
+  "description": "Calcola statistiche descrittive (min, max, mediana, quartili) da una lista di offerte e le confronta con il prezzo di listino.",
+  "config": {
+    "source_code": "def compute_stats(offers: list[dict], product_row: dict) -> dict:\n    \"\"\"\n    Calcola statistiche sui prezzi da una lista di offerte.\n\n    Args:\n        offers: Lista di dizionari Offer.\n        product_row: Dizionario ProductRow per il confronto MSRP.\n\n    Returns:\n        Un dizionario PriceStats.\n    \"\"\"\n    import pandas as pd\n    from pydantic_models import PriceStats, ProductRow\n\n    if not offers:\n        return PriceStats(min=0, p25=0, median=0, p75=0, max=0, vs_msrp=None).dict()\n\n    product = ProductRow(**product_row)\n    prices = [o['total_cents'] for o in offers]\n    series = pd.Series(prices)\n    \n    stats = series.describe()\n    \n    vs_msrp = None\n    if product.price_max > 0 and stats['min'] > 0:\n        vs_msrp = round(((stats['min'] / product.price_max) - 1) * 100, 2)\n    \n    return PriceStats(\n        min=int(stats.get('min', 0)),\n        p25=int(stats.get('25%', 0)),\n        median=int(stats.get('50%', 0)),\n        p75=int(stats.get('75%', 0)),\n        max=int(stats.get('max', 0)),\n        vs_msrp=vs_msrp\n    ).dict()",
+    "name": "compute_stats",
+    "description": "Genera un sommario statistico (min, max, mediana, etc.) per i prezzi delle offerte raccolte e calcola la differenza percentuale rispetto al prezzo di listino massimo.",
+    "global_imports": ["pandas", "pydantic_models"],
+    "has_cancellation_support": false
+  }
+}

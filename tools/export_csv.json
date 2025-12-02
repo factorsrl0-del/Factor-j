@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Esportatore Report in CSV",
+  "description": "Converte una lista di report di prodotti in un formato tabellare (CSV) per un'analisi semplice in Excel o Looker Studio.",
+  "config": {
+    "source_code": "def export_csv(reports: list[dict]) -> str:\n    \"\"\"\n    Esporta i dati delle offerte da una lista di ProductReport in un file CSV flat.\n\n    Args:\n        reports: Lista di dizionari ProductReport.\n\n    Returns:\n        Il path assoluto del file CSV creato.\n    \"\"\"\n    import csv\n    import os\n    from datetime import datetime\n\n    output_dir = os.path.join(os.getcwd(), 'tmp')\n    os.makedirs(output_dir, exist_ok=True)\n\n    timestamp = datetime.now().strftime(\"%Y%m%d_%H%M%S\")\n    filename = f\"prodotti_offerte_{timestamp}.csv\"\n    filepath = os.path.join(output_dir, filename)\n\n    flat_data = []\n    for report in reports:\n        if report.get('ranked_offers'):\n            for offer in report['ranked_offers']:\n                row = {\n                    'GTIN': report.get('gtin', ''),\n                    'Titolo Prodotto': report.get('title', ''),\n                    'Brand Prodotto': report.get('brand', ''),\n                    'Marketplace': offer.get('marketplace', ''),\n                    'Nome Venditore': offer.get('seller_name', ''),\n                    'URL Prodotto': offer.get('product_url', ''),\n                    'Condizione': offer.get('condition', ''),\n                    'Prezzo (EUR)': offer.get('price_cents', 0) / 100.0,\n                    'Spedizione (EUR)': offer.get('shipping_cents', 0) / 100.0,\n                    'Costo Totale (EUR)': offer.get('total_cents', 0) / 100.0,\n                    'Data Rilevazione': offer.get('scraped_at', '')\n                }\n                flat_data.append(row)\n    \n    if not flat_data:\n        return \"Nessuna offerta da esportare in CSV.\"\n\n    header = flat_data[0].keys()\n    with open(filepath, 'w', newline='', encoding='utf-8') as f:\n        writer = csv.DictWriter(f, fieldnames=header)\n        writer.writeheader()\n        writer.writerows(flat_data)\n\n    return filepath",
+    "name": "export_csv",
+    "description": "Trasforma i report di prodotto in un file CSV \"flat\", dove ogni riga corrisponde a un'offerta, e lo salva nella cartella ./tmp.",
+    "global_imports": ["csv", "os", "datetime"],
+    "has_cancellation_support": false
+  }
+}

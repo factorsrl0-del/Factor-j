@@ -1,0 +1,15 @@
+{
+  "provider": "autogen_core.tools.FunctionTool",
+  "component_type": "tool",
+  "version": 1,
+  "component_version": 1,
+  "label": "Ricerca Google Shopping per GTIN (SerpApi)",
+  "description": "Cerca un prodotto su Google Shopping italiano usando il suo codice GTIN e restituisce le offerte trovate.",
+  "config": {
+    "source_code": "def serpapi_google_shopping_gtin(gtin: str) -> list[dict]:\n    \"\"\"\n    Cerca offerte per un GTIN su Google Shopping (Italia) tramite SerpApi.\n\n    Args:\n        gtin: Il codice GTIN del prodotto.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un'Offerta.\n    \"\"\"\n    import os\n    from serpapi import GoogleSearch\n    from datetime import datetime\n    from pydantic_models import Offer\n\n    api_key = os.getenv(\"SERPAPI_API_KEY\", \"YOUR_SERPAPI_KEY_HERE\")\n    if api_key == \"YOUR_SERPAPI_KEY_HERE\":\n        return [{\"error\": \"SERPAPI_API_KEY non configurata.\"}]\n\n    params = {\n        \"engine\": \"google_shopping\",\n        \"q\": gtin,\n        \"location\": \"Italy\",\n        \"gl\": \"it\",\n        \"hl\": \"it\",\n        \"api_key\": api_key\n    }\n    search = GoogleSearch(params)\n    results = search.get_dict()\n    \n    offers_list = []\n    shopping_results = results.get(\"shopping_results\", [])\n\n    for item in shopping_results:\n        try:\n            price_str = item.get(\"price\", \"€0.00\").replace('€', '').replace(',', '.').strip()\n            price_cents = int(float(price_str) * 100)\n            \n            shipping_str = item.get(\"delivery\", \"\").lower()\n            shipping_cents = 0\n            if \"gratuita\" in shipping_str or \"gratis\" in shipping_str:\n                shipping_cents = 0\n            elif \"+\" in shipping_str:\n                shipping_price_str = shipping_str.split('+')[1].replace('€', '').replace(',', '.').strip()\n                shipping_cents = int(float(shipping_price_str) * 100)\n\n            offer = Offer(\n                marketplace=\"google\",\n                seller_name=item.get(\"source\", \"N/A\"),\n                seller_url=item.get(\"link\", \"http://example.com\"),\n                product_url=item.get(\"link\", \"http://example.com\"),\n                price_cents=price_cents,\n                shipping_cents=shipping_cents,\n                total_cents=price_cents + shipping_cents,\n                availability=item.get(\"availability\", \"Disponibile\"),\n                condition=\"new\",\n                scraped_at=datetime.now()\n            )\n            offers_list.append(offer.dict())\n        except (ValueError, TypeError, AttributeError) as e:\n            continue\n\n    return offers_list",
+    "name": "serpapi_google_shopping_gtin",
+    "description": "Interroga l'API di Google Shopping di SerpApi per trovare offerte relative a un codice GTIN specifico sul mercato italiano.",
+    "global_imports": ["os", "serpapi", "datetime", "pydantic_models"],
+    "has_cancellation_support": false
+  }
+}
