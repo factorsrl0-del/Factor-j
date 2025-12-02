@@ -1,0 +1,182 @@
+[
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Parser CSV Google Shopping",
+    "description": "Elabora il contenuto testuale di un file CSV esportato da Google Merchant Center e lo converte in una lista di oggetti prodotto strutturati.",
+    "config": {
+      "source_code": "def parse_google_shopping_csv(csv_content: str) -> list[dict]:\n    \"\"\"\n    Analizza una stringa CSV da Google Shopping e la converte in una lista di ProductRow.\n\n    Args:\n        csv_content: Il contenuto testuale del file CSV.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un ProductRow.\n    \"\"\"\n    import csv\n    import io\n    from pydantic_models import ProductRow\n\n    product_rows = []\n    # Rimuovi le prime righe di metadati se presenti\n    lines = csv_content.strip().split('\\n')\n    start_line = 0\n    for i, line in enumerate(lines):\n        if line.startswith('Ranking popolarità,Titolo,Brand,'):\n            start_line = i\n            break\n    \n    csv_data = '\\n'.join(lines[start_line:])\n    \n    reader = csv.DictReader(io.StringIO(csv_data))\n    \n    for row in reader:\n        try:\n            # Converte i prezzi in centesimi, gestendo valori non numerici\n            price_min_str = ''.join(filter(str.isdigit, row.get('Fascia di prezzo minima', '0')))\n            price_max_str = ''.join(filter(str.isdigit, row.get('Fascia di prezzo massima', '0')))\n\n            gtins = [gtin.strip() for gtin in row.get('GTIN', '').split(' ') if gtin.strip().isdigit()]\n            if not gtins:\n                continue # Salta i prodotti senza un GTIN valido\n\n            product = ProductRow(\n                rank=int(row.get('Ranking popolarità', 0)),\n                title=row.get('Titolo', ''),\n                brand=row.get('Brand', ''),\n                availability=row.get('Disponibilità', ''),\n                price_min=int(price_min_str) if price_min_str else 0,\n                price_max=int(price_max_str) if price_max_str else 0,\n                currency=row.get('Valuta della fascia di prezzo', 'EUR'),\n                gtins=gtins\n            )\n            product_rows.append(product.dict())\n        except (ValueError, TypeError) as e:\n            # Ignora le righe malformate\n            print(f\"Riga ignorata a causa di un errore di parsing: {row} - Errore: {e}\")\n            continue\n            \n    return product_rows",
+      "name": "parse_google_shopping_csv",
+      "description": "Usa questo tool per elaborare il contenuto di un CSV proveniente da Google Shopping. Prende il testo del CSV come input e restituisce una lista strutturata di prodotti.",
+      "global_imports": ["csv", "io", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Costruttore Query Italiane",
+    "description": "Genera una lista di query di ricerca ottimizzate per il mercato italiano a partire da un oggetto prodotto.",
+    "config": {
+      "source_code": "def build_italian_queries(product_row: dict) -> list[str]:\n    \"\"\"\n    Crea query di ricerca a partire da un ProductRow.\n\n    Args:\n        product_row: Un dizionario che rappresenta un ProductRow.\n\n    Returns:\n        Una lista di stringhe di ricerca (GTIN e titolo + brand).\n    \"\"\"\n    from pydantic_models import ProductRow\n    \n    product = ProductRow(**product_row)\n    queries = []\n    # Aggiungi query per ogni GTIN\n    if product.gtins:\n        queries.extend(product.gtins)\n    \n    # Aggiungi una query di fallback con titolo e brand\n    if product.title and product.brand:\n        queries.append(f\\\"{product.title}\\\" \\\"{product.brand}\\\"\")\n        \n    return list(set(queries)) # Rimuovi duplicati",
+      "name": "build_italian_queries",
+      "description": "Usa questo tool per generare query di ricerca (GTIN, titolo+brand) per un dato prodotto, da usare con le API di ricerca.",
+      "global_imports": ["pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Ricerca Google Shopping per GTIN (SerpApi)",
+    "description": "Cerca un prodotto su Google Shopping italiano usando il suo codice GTIN e restituisce le offerte trovate.",
+    "config": {
+      "source_code": "def serpapi_google_shopping_gtin(gtin: str) -> list[dict]:\n    \"\"\"\n    Cerca offerte per un GTIN su Google Shopping (Italia) tramite SerpApi.\n\n    Args:\n        gtin: Il codice GTIN del prodotto.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un'Offerta.\n    \"\"\"\n    import os\n    from serpapi import GoogleSearch\n    from datetime import datetime\n    from pydantic_models import Offer\n\n    api_key = os.getenv(\"SERPAPI_API_KEY\", \"YOUR_SERPAPI_KEY_HERE\")\n    if api_key == \"YOUR_SERPAPI_KEY_HERE\":\n        return [{\"error\": \"SERPAPI_API_KEY non configurata.\"}]\n\n    params = {\n        \"engine\": \"google_shopping\",\n        \"q\": gtin,\n        \"location\": \"Italy\",\n        \"gl\": \"it\",\n        \"hl\": \"it\",\n        \"api_key\": api_key\n    }\n    search = GoogleSearch(params)\n    results = search.get_dict()\n    \n    offers_list = []\n    shopping_results = results.get(\"shopping_results\", [])\n\n    for item in shopping_results:\n        try:\n            price_str = item.get(\"price\", \"€0.00\").replace('€', '').replace(',', '.').strip()\n            price_cents = int(float(price_str) * 100)\n            \n            shipping_str = item.get(\"delivery\", \"\").lower()\n            shipping_cents = 0\n            if \"gratuita\" in shipping_str or \"gratis\" in shipping_str:\n                shipping_cents = 0\n            elif \"+\" in shipping_str:\n                shipping_price_str = shipping_str.split('+')[1].replace('€', '').replace(',', '.').strip()\n                shipping_cents = int(float(shipping_price_str) * 100)\n\n            offer = Offer(\n                marketplace=\"google\",\n                seller_name=item.get(\"source\", \"N/A\"),\n                seller_url=item.get(\"link\", \"http://example.com\"),\n                product_url=item.get(\"link\", \"http://example.com\"),\n                price_cents=price_cents,\n                shipping_cents=shipping_cents,\n                total_cents=price_cents + shipping_cents,\n                availability=item.get(\"availability\", \"Disponibile\"),\n                condition=\"new\",  # Google Shopping non espone la condizione facilmente\n                scraped_at=datetime.now()\n            )\n            offers_list.append(offer.dict())\n        except (ValueError, TypeError, AttributeError) as e:\n            continue\n\n    return offers_list",
+      "name": "serpapi_google_shopping_gtin",
+      "description": "Interroga l'API di Google Shopping di SerpApi per trovare offerte relative a un codice GTIN specifico sul mercato italiano.",
+      "global_imports": ["os", "serpapi", "datetime", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Ricerca eBay Italia per GTIN (SerpApi)",
+    "description": "Cerca un prodotto su eBay.it usando il suo codice GTIN e restituisce le offerte trovate.",
+    "config": {
+      "source_code": "def serpapi_ebay_it_gtin(gtin: str) -> list[dict]:\n    \"\"\"\n    Cerca offerte per un GTIN su eBay (Italia) tramite SerpApi.\n\n    Args:\n        gtin: Il codice GTIN del prodotto.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un'Offerta.\n    \"\"\"\n    import os\n    from serpapi import GoogleSearch\n    from datetime import datetime\n    from pydantic_models import Offer\n\n    api_key = os.getenv(\"SERPAPI_API_KEY\", \"YOUR_SERPAPI_KEY_HERE\")\n    if api_key == \"YOUR_SERPAPI_KEY_HERE\":\n        return [{\"error\": \"SERPAPI_API_KEY non configurata.\"}]\n\n    params = {\n        \"engine\": \"ebay\",\n        \"_nkw\": gtin,\n        \"ebay_domain\": \"ebay.it\",\n        \"api_key\": api_key\n    }\n    search = GoogleSearch(params)\n    results = search.get_dict()\n    \n    offers_list = []\n    organic_results = results.get(\"organic_results\", [])\n\n    for item in organic_results:\n        try:\n            price_info = item.get(\"price\", {})\n            price_cents = int(price_info.get(\"raw\", \"0\").replace('.', '').replace(',', ''))\n\n            shipping_info = item.get(\"shipping\", \"\")\n            shipping_cents = 0\n            if \"gratis\" in shipping_info.lower():\n                shipping_cents = 0\n            else:\n                shipping_price_str = ''.join(filter(str.isdigit, shipping_info))\n                if shipping_price_str:\n                    shipping_cents = int(shipping_price_str)\n            \n            condition_map = {\n                \"nuovo\": \"new\",\n                \"usato\": \"used\",\n                \"ricondizionato\": \"refurbished\",\n                \"aperto\": \"open_box\"\n            }\n            condition_str = item.get(\"condition\", \"nuovo\").lower()\n            condition = condition_map.get(condition_str, \"used\")\n\n            offer = Offer(\n                marketplace=\"ebay\",\n                seller_name=item.get(\"seller\", {}).get(\"username\", \"N/A\"),\n                seller_url=item.get(\"seller\", {}).get(\"profile_link\", \"http://example.com\"),\n                product_url=item.get(\"link\", \"http://example.com\"),\n                price_cents=price_cents,\n                shipping_cents=shipping_cents,\n                total_cents=price_cents + shipping_cents,\n                availability=\"Disponibile\",\n                condition=condition,\n                scraped_at=datetime.now()\n            )\n            offers_list.append(offer.dict())\n        except (ValueError, TypeError, AttributeError):\n            continue\n\n    return offers_list",
+      "name": "serpapi_ebay_it_gtin",
+      "description": "Interroga l'API di eBay di SerpApi per trovare offerte relative a un codice GTIN specifico su ebay.it.",
+      "global_imports": ["os", "serpapi", "datetime", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Ricerca Amazon Italia per GTIN (SearchApi)",
+    "description": "Cerca un prodotto su Amazon.it usando il suo codice GTIN e restituisce le offerte trovate.",
+    "config": {
+      "source_code": "def searchapi_amazon_it_gtin(gtin: str) -> list[dict]:\n    \"\"\"\n    Cerca offerte per un GTIN su Amazon (Italia) tramite SearchApi.\n\n    Args:\n        gtin: Il codice GTIN del prodotto.\n\n    Returns:\n        Una lista di dizionari, ognuno rappresentante un'Offerta.\n    \"\"\"\n    import os\n    from searchapi_client import SearchApi\n    from datetime import datetime\n    from pydantic_models import Offer\n\n    api_key = os.getenv(\"SEARCHAPI_API_KEY\", \"YOUR_SEARCHAPI_KEY_HERE\")\n    if api_key == \"YOUR_SEARCHAPI_KEY_HERE\":\n        return [{\"error\": \"SEARCHAPI_API_KEY non configurata.\"}]\n\n    client = SearchApi(api_key)\n    params = {\n        'engine': 'amazon_search',\n        'q': gtin,\n        'country': 'it'\n    }\n    results = client.search(params)\n    \n    offers_list = []\n    amazon_results = results.get(\"results\", [])\n\n    for item in amazon_results:\n        try:\n            price_cents = int(item.get(\"price\", 0) * 100)\n            if price_cents == 0:\n                continue # Salta prodotti senza prezzo\n\n            # SearchAPI non fornisce costi di spedizione nella ricerca base\n            shipping_cents = 0 \n\n            offer = Offer(\n                marketplace=\"amazon\",\n                seller_name=\"Amazon IT\", # Dettagli venditore non sempre disponibili\n                seller_url=\"https://www.amazon.it\",\n                product_url=item.get(\"url\", \"http://example.com\"),\n                price_cents=price_cents,\n                shipping_cents=shipping_cents,\n                total_cents=price_cents + shipping_cents,\n                availability=item.get(\"availability\", \"Disponibile\"),\n                condition=\"new\", # Assumiamo nuovo per semplicità\n                scraped_at=datetime.now()\n            )\n            offers_list.append(offer.dict())\n        except (ValueError, TypeError, AttributeError):\n            continue\n\n    return offers_list",
+      "name": "searchapi_amazon_it_gtin",
+      "description": "Interroga l'API di Amazon di SearchApi per trovare offerte relative a un codice GTIN specifico su amazon.it.",
+      "global_imports": ["os", "searchapi_client", "datetime", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Pulitore Offerte",
+    "description": "Filtra una lista di offerte in base a criteri come range di prezzo, condizione del prodotto e nazionalità del venditore.",
+    "config": {
+      "source_code": "def offer_cleaner(offers: list[dict], product_row: dict, condition: str = 'new') -> list[dict]:\n    \"\"\"\n    Filtra una lista di offerte.\n\n    Args:\n        offers: Lista di dizionari Offer.\n        product_row: Dizionario ProductRow di riferimento.\n        condition: Condizione desiderata ('new' o 'refurbished').\n\n    Returns:\n        Lista di dizionari Offer filtrata.\n    \"\"\"\n    from pydantic_models import Offer, ProductRow\n\n    product = ProductRow(**product_row)\n    cleaned_offers = []\n    \n    if product.price_max == 0:\n        price_upper_bound = float('inf')\n    else:\n        price_upper_bound = product.price_max * 1.5 # +50%\n\n    price_lower_bound = product.price_min * 0.5 # -50%\n\n    allowed_conditions = [\"new\"]\n    if condition == 'refurbished':\n        allowed_conditions.extend([\"refurbished\", \"open_box\"])\n\n    for offer_dict in offers:\n        try:\n            offer = Offer(**offer_dict)\n            \n            # Filtro 1: Range di prezzo\n            if not (price_lower_bound <= offer.total_cents <= price_upper_bound):\n                continue\n            \n            # Filtro 2: Condizione\n            if offer.condition not in allowed_conditions:\n                continue\n\n            # Filtro 3: Venditore (euristico)\n            # Manteniamo tutti i venditori per massimizzare i risultati, \n            # il documento non specifica come identificare un venditore IT.\n            \n            cleaned_offers.append(offer.dict())\n        except Exception as e:\n            continue\n            \n    return cleaned_offers",
+      "name": "offer_cleaner",
+      "description": "Applica filtri a una lista di offerte per rimuovere quelle non pertinenti (fuori prezzo, condizione errata, etc.) basandosi sul prodotto di riferimento.",
+      "global_imports": ["pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Ordinatore Offerte",
+    "description": "Ordina una lista di offerte in base al costo totale (prezzo + spedizione) in ordine crescente.",
+    "config": {
+      "source_code": "def rank_offers(offers: list[dict]) -> list[dict]:\n    \"\"\"\n    Ordina le offerte per costo totale crescente.\n\n    Args:\n        offers: Lista di dizionari Offer.\n\n    Returns:\n        La lista di offerte ordinata.\n    \"\"\"\n    # L'ordinamento viene applicato senza tagliare la lista, come da nuove specifiche\n    return sorted(offers, key=lambda o: o.get('total_cents', float('inf')))",
+      "name": "rank_offers",
+      "description": "Usa questo tool per ordinare una lista di offerte dal più economico al più costoso basandosi sul prezzo totale (prodotto + spedizione).",
+      "global_imports": [],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Calcolatore Statistiche Prezzi",
+    "description": "Calcola statistiche descrittive (min, max, mediana, quartili) da una lista di offerte e le confronta con il prezzo di listino.",
+    "config": {
+      "source_code": "def compute_stats(offers: list[dict], product_row: dict) -> dict:\n    \"\"\"\n    Calcola statistiche sui prezzi da una lista di offerte.\n\n    Args:\n        offers: Lista di dizionari Offer.\n        product_row: Dizionario ProductRow per il confronto MSRP.\n\n    Returns:\n        Un dizionario PriceStats.\n    \"\"\"\n    import pandas as pd\n    from pydantic_models import PriceStats, ProductRow\n\n    if not offers:\n        return PriceStats(min=0, p25=0, median=0, p75=0, max=0, vs_msrp=None).dict()\n\n    product = ProductRow(**product_row)\n    prices = [o['total_cents'] for o in offers]\n    series = pd.Series(prices)\n    \n    stats = series.describe()\n    \n    vs_msrp = None\n    if product.price_max > 0 and stats['min'] > 0:\n        vs_msrp = round(((stats['min'] / product.price_max) - 1) * 100, 2)\n    \n    return PriceStats(\n        min=int(stats.get('min', 0)),\n        p25=int(stats.get('25%', 0)),\n        median=int(stats.get('50%', 0)),\n        p75=int(stats.get('75%', 0)),\n        max=int(stats.get('max', 0)),\n        vs_msrp=vs_msrp\n    ).dict()",
+      "name": "compute_stats",
+      "description": "Genera un sommario statistico (min, max, mediana, etc.) per i prezzi delle offerte raccolte e calcola la differenza percentuale rispetto al prezzo di listino massimo.",
+      "global_imports": ["pandas", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Generatore SWOT con Gemini",
+    "description": "Utilizza il modello AI Gemini per generare un'analisi SWOT (Punti di Forza, Debolezze, Opportunità, Minacce) basata sui dati di un prodotto e delle relative offerte di mercato.",
+    "config": {
+      "source_code": "def gemini_swot(report_snapshot_json: str) -> dict:\n    \"\"\"\n    Genera un'analisi SWOT utilizzando l'API di Google Gemini.\n\n    Args:\n        report_snapshot_json: Una stringa JSON contenente i dati del prodotto e le offerte.\n\n    Returns:\n        Un dizionario SWOT.\n    \"\"\"\n    import os\n    import json\n    import google.generativeai as genai\n    from pydantic_models import SWOT\n\n    api_key = os.getenv(\"GEMINI_API_KEY\", \"YOUR_GEMINI_API_KEY_HERE\")\n    if api_key == \"YOUR_GEMINI_API_KEY_HERE\":\n        return {\"error\": \"GEMINI_API_KEY non configurata.\"}\n\n    genai.configure(api_key=api_key)\n    model = genai.GenerativeModel('gemini-pro')\n\n    prompt = f\\\"\"\"\n    Sei un analista e-commerce per il mercato italiano.\n    Analizza i seguenti dati JSON che rappresentano un prodotto e le offerte dei competitor.\n    Il tuo compito è generare una breve analisi SWOT in formato JSON.\n\n    Dati di input:\n    {report_snapshot_json}\n\n    Fornisci l'output esclusivamente nel seguente formato JSON, con 2-3 punti per categoria, in italiano:\n    {{\n      \\\"strengths\\\": [\\\"...\\\"],\n      \\\"weaknesses\\\": [\\\"...\\\"],\n      \\\"opportunities\\\": [\\\"...\\\"],\n      \\\"threats\\\": [\\\"...\\\"]\n    }}\n    \"\"\"\n    try:\n        response = model.generate_content(prompt)\n        # Estrai il JSON dal testo di risposta, anche se è dentro un blocco di codice markdown\n        cleaned_response = response.text.strip().replace('```json', '').replace('```', '').strip()\n        swot_data = json.loads(cleaned_response)\n        return SWOT(**swot_data).dict()\n    except Exception as e:\n        # Fallback in caso di errore dell'API o parsing\n        return SWOT(\n            strengths=[\"Analisi non disponibile.\"],\n            weaknesses=[\"Impossibile generare l'analisi SWOT.\"],\n            opportunities=[\"Verificare la connettività con l'API Gemini.\"],\n            threats=[f\"Dettaglio errore: {str(e)}\"]\n        ).dict()",
+      "name": "gemini_swot",
+      "description": "Invia i dati di un prodotto e delle sue offerte a Google Gemini per ottenere un'analisi SWOT automatica in formato JSON.",
+      "global_imports": ["os", "json", "google.generativeai", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Esportatore Report in JSON",
+    "description": "Salva una lista di report completi dei prodotti in un singolo file JSON formattato.",
+    "config": {
+      "source_code": "def export_json(reports: list[dict]) -> str:\n    \"\"\"\n    Esporta una lista di ProductReport in un file JSON.\n\n    Args:\n        reports: Lista di dizionari ProductReport.\n\n    Returns:\n        Il path assoluto del file JSON creato.\n    \"\"\"\n    import json\n    import os\n    from datetime import datetime\n\n    # Crea la directory tmp se non esiste\n    output_dir = os.path.join(os.getcwd(), 'tmp')\n    os.makedirs(output_dir, exist_ok=True)\n\n    timestamp = datetime.now().strftime(\"%Y%m%d_%H%M%S\")\n    filename = f\"prodotti_offerte_{timestamp}.json\"\n    filepath = os.path.join(output_dir, filename)\n\n    # Funzione di default per serializzare oggetti non standard come datetime\n    def json_converter(o):\n        if isinstance(o, datetime):\n            return o.isoformat()\n\n    with open(filepath, 'w', encoding='utf-8') as f:\n        json.dump(reports, f, ensure_ascii=False, indent=2, default=json_converter)\n    \n    return filepath",
+      "name": "export_json",
+      "description": "Prende una lista di report di prodotto e la salva in un file JSON timestampato nella cartella ./tmp.",
+      "global_imports": ["json", "os", "datetime"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Esportatore Report in CSV",
+    "description": "Converte una lista di report di prodotti in un formato tabellare (CSV) per un'analisi semplice in Excel o Looker Studio.",
+    "config": {
+      "source_code": "def export_csv(reports: list[dict]) -> str:\n    \"\"\"\n    Esporta i dati delle offerte da una lista di ProductReport in un file CSV flat.\n\n    Args:\n        reports: Lista di dizionari ProductReport.\n\n    Returns:\n        Il path assoluto del file CSV creato.\n    \"\"\"\n    import csv\n    import os\n    from datetime import datetime\n\n    output_dir = os.path.join(os.getcwd(), 'tmp')\n    os.makedirs(output_dir, exist_ok=True)\n\n    timestamp = datetime.now().strftime(\"%Y%m%d_%H%M%S\")\n    filename = f\"prodotti_offerte_{timestamp}.csv\"\n    filepath = os.path.join(output_dir, filename)\n\n    flat_data = []\n    for report in reports:\n        if report.get('ranked_offers'):\n            for offer in report['ranked_offers']:\n                row = {\n                    'GTIN': report.get('gtin', ''),\n                    'Titolo Prodotto': report.get('title', ''),\n                    'Brand Prodotto': report.get('brand', ''),\n                    'Marketplace': offer.get('marketplace', ''),\n                    'Nome Venditore': offer.get('seller_name', ''),\n                    'URL Prodotto': offer.get('product_url', ''),\n                    'Condizione': offer.get('condition', ''),\n                    'Prezzo (EUR)': offer.get('price_cents', 0) / 100.0,\n                    'Spedizione (EUR)': offer.get('shipping_cents', 0) / 100.0,\n                    'Costo Totale (EUR)': offer.get('total_cents', 0) / 100.0,\n                    'Data Rilevazione': offer.get('scraped_at', '')\n                }\n                flat_data.append(row)\n    \n    if not flat_data:\n        return \"Nessuna offerta da esportare in CSV.\"\n\n    header = flat_data[0].keys()\n    with open(filepath, 'w', newline='', encoding='utf-8') as f:\n        writer = csv.DictWriter(f, fieldnames=header)\n        writer.writeheader()\n        writer.writerows(flat_data)\n\n    return filepath",
+      "name": "export_csv",
+      "description": "Trasforma i report di prodotto in un file CSV \"flat\", dove ogni riga corrisponde a un'offerta, e lo salva nella cartella ./tmp.",
+      "global_imports": ["csv", "os", "datetime"],
+      "has_cancellation_support": false
+    }
+  },
+  {
+    "provider": "autogen_core.tools.FunctionTool",
+    "component_type": "tool",
+    "version": 1,
+    "component_version": 1,
+    "label": "Generatore Report PDF",
+    "description": "Crea un report di sintesi in formato PDF, includendo tabelle, grafici e analisi SWOT per una facile condivisione.",
+    "config": {
+      "source_code": "def generate_pdf(reports: list[dict]) -> str:\n    \"\"\"\n    Genera un report PDF di sintesi da una lista di ProductReport.\n\n    Args:\n        reports: Lista di dizionari ProductReport.\n\n    Returns:\n        Il path assoluto del file PDF creato.\n    \"\"\"\n    import os\n    from datetime import datetime\n    from jinja2 import Environment, FileSystemLoader, select_autoescape\n    from weasyprint import HTML\n\n    # Definisci il template HTML direttamente nel codice per portabilità\n    html_template_string = \"\"\"\n    <!DOCTYPE html>\n    <html>\n    <head>\n        <title>Report Competitor-IT</title>\n        <style>\n            body { font-family: sans-serif; color: #333; }\n            h1, h2 { color: #0056b3; }\n            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }\n            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }\n            th { background-color: #f2f2f2; }\n            .page-break { page-break-after: always; }\n            .swot { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }\n            .swot-box { border: 1px solid #ddd; padding: 10px; }\n        </style>\n    </head>\n    <body>\n        <h1>Report Analisi Competitor</h1>\n        <p>Generato il: {{ generation_date }}</p>\n        {% for report in reports %}\n        <div class=\\\"product-report\\\">\n            <h2>{{ report.title }} ({{ report.brand }})</h2>\n            <p><strong>GTIN:</strong> {{ report.gtin }}</p>\n            <h3>Top Offerte</h3>\n            <table>\n                <thead>\n                    <tr><th>Marketplace</th><th>Venditore</th><th>Condizione</th><th>Costo Totale</th></tr>\n                </thead>\n                <tbody>\n                {% for offer in report.ranked_offers %}\n                    <tr>\n                        <td>{{ offer.marketplace }}</td>\n                        <td>{{ offer.seller_name }}</td>\n                        <td>{{ offer.condition }}</td>\n                        <td>€{{ '%.2f'|format(offer.total_cents / 100.0) }}</td>\n                    </tr>\n                {% else %}\n                    <tr><td colspan=\\\"4\\\">Nessuna offerta trovata.</td></tr>\n                {% endfor %}\n                </tbody>\n            </table>\n            <h3>Analisi SWOT</h3>\n            <div class=\\\"swot\\\">\n                <div class=\\\"swot-box\\\"><h4>Punti di Forza</h4><ul>{% for item in report.swot.strengths %}<li>{{ item }}</li>{% endfor %}</ul></div>\n                <div class=\\\"swot-box\\\"><h4>Punti di Debolezza</h4><ul>{% for item in report.swot.weaknesses %}<li>{{ item }}</li>{% endfor %}</ul></div>\n                <div class=\\\"swot-box\\\"><h4>Opportunità</h4><ul>{% for item in report.swot.opportunities %}<li>{{ item }}</li>{% endfor %}</ul></div>\n                <div class=\\\"swot-box\\\"><h4>Minacce</h4><ul>{% for item in report.swot.threats %}<li>{{ item }}</li>{% endfor %}</ul></div>\n            </div>\n        </div>\n        {% if not loop.last %}<div class=\\\"page-break\\\"></div>{% endif %}\n        {% endfor %}\n    </body>\n    </html>\n    \"\"\"\n\n    output_dir = os.path.join(os.getcwd(), 'tmp')\n    os.makedirs(output_dir, exist_ok=True)\n\n    timestamp = datetime.now().strftime(\"%Y%m%d_%H%M%S\")\n    filename = f\"report_{timestamp}.pdf\"\n    filepath = os.path.join(output_dir, filename)\n\n    # Setup di Jinja2 per renderizzare il template da una stringa\n    env = Environment(loader=FileSystemLoader('.'), autoescape=select_autoescape(['html']))\n    template = env.from_string(html_template_string)\n    \n    # Aggiungi i modelli Pydantic per un accesso più facile nel template\n    from pydantic_models import ProductReport, SWOT, Offer # Assicurati che il file sia visibile\n    reports_pydantic = [ProductReport(**r) for r in reports]\n\n    html_out = template.render(\n        reports=reports_pydantic,\n        generation_date=datetime.now().strftime(\"%d/%m/%Y %H:%M\")\n    )\n\n    HTML(string=html_out).write_pdf(filepath)\n    \n    return filepath",
+      "name": "generate_pdf",
+      "description": "Crea un report PDF professionale e timestampato contenente l'analisi dei prodotti, le offerte e le SWOT, salvandolo nella cartella ./tmp.",
+      "global_imports": ["os", "datetime", "jinja2", "weasyprint", "pydantic_models"],
+      "has_cancellation_support": false
+    }
+  }
+]

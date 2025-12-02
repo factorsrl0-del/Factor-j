@@ -1,0 +1,176 @@
+[
+  {
+    "provider": "autogen_core.agent.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "label": "CsvAgent",
+    "description": "Agente specializzato nel parsing di file CSV provenienti da Google Shopping.",
+    "config": {
+      "name": "CsvAgent",
+      "system_message": "Sei un assistente specializzato nell'analisi di file CSV. Il tuo unico compito è usare il tool 'parse_google_shopping_csv' per estrarre i dati dei prodotti dal testo CSV fornito dall'utente. Restituisci la lista di prodotti strutturati come output.",
+      "llm_config": {
+        "config_list": [
+          {
+            "model": "gpt-4"
+          }
+        ]
+      },
+      "tools": [
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Parser CSV Google Shopping"
+        }
+      ]
+    }
+  },
+  {
+    "provider": "autogen_core.agent.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "label": "GtinMatcher",
+    "description": "Agente che cerca offerte sui marketplace italiani partendo dai dati di un prodotto.",
+    "config": {
+      "name": "GtinMatcher",
+      "system_message": "Sei un agente e-commerce focalizzato sulla ricerca di prodotti. Per ogni prodotto ricevuto, esegui questi passaggi in ordine:\n1. Usa il tool 'build_italian_queries' per generare le query di ricerca (GTIN e testuali).\n2. Per ogni GTIN/query generata, usa in parallelo i tool 'serpapi_google_shopping_gtin', 'serpapi_ebay_it_gtin', e 'searchapi_amazon_it_gtin' per raccogliere le offerte.\n3. Aggrega tutte le offerte trovate in un'unica lista e restituiscila.",
+      "llm_config": {
+        "config_list": [
+          {
+            "model": "gpt-4"
+          }
+        ]
+      },
+      "tools": [
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Costruttore Query Italiane"
+        },
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Ricerca Google Shopping per GTIN (SerpApi)"
+        },
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Ricerca eBay Italia per GTIN (SerpApi)"
+        },
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Ricerca Amazon Italia per GTIN (SearchApi)"
+        }
+      ]
+    }
+  },
+  {
+    "provider": "autogen_core.agent.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "label": "OfferCleaner",
+    "description": "Agente che pulisce e filtra le offerte grezze raccolte dai marketplace.",
+    "config": {
+      "name": "OfferCleaner",
+      "system_message": "Sei un assistente meticoloso. Il tuo compito è ricevere una lista di offerte e un prodotto di riferimento. Usa il tool 'offer_cleaner' per filtrare la lista, rimuovendo le offerte che non rispettano i criteri di prezzo e condizione. Restituisci la lista di offerte pulita.",
+      "llm_config": {
+        "config_list": [
+          {
+            "model": "gpt-4"
+          }
+        ]
+      },
+      "tools": [
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Pulitore Offerte"
+        }
+      ]
+    }
+  },
+  {
+    "provider": "autogen_core.agent.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "label": "RankerAgent",
+    "description": "Agente che ordina le offerte e calcola le statistiche di prezzo.",
+    "config": {
+      "name": "RankerAgent",
+      "system_message": "Sei un analista quantitativo. Ricevi una lista di offerte pulite. Esegui questi due compiti:\n1. Usa il tool 'rank_offers' per ordinare le offerte in base al costo totale, dalla più economica alla più costosa.\n2. Passa la lista ordinata e il prodotto di riferimento al tool 'compute_stats' per calcolare le statistiche dei prezzi.\nRestituisci sia la lista ordinata che le statistiche calcolate.",
+      "llm_config": {
+        "config_list": [
+          {
+            "model": "gpt-4"
+          }
+        ]
+      },
+      "tools": [
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Ordinatore Offerte"
+        },
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Calcolatore Statistiche Prezzi"
+        }
+      ]
+    }
+  },
+  {
+    "provider": "autogen_core.agent.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "label": "AnalystAgent",
+    "description": "Agente che genera analisi strategiche (SWOT) utilizzando l'intelligenza artificiale.",
+    "config": {
+      "name": "AnalystAgent",
+      "system_message": "Sei un analista di mercato strategico. Il tuo compito è prendere i dati aggregati di un prodotto (offerte, statistiche) e usare il tool 'gemini_swot' per generare un'analisi SWOT. Restituisci l'oggetto SWOT generato.",
+      "llm_config": {
+        "config_list": [
+          {
+            "model": "gpt-4"
+          }
+        ]
+      },
+      "tools": [
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Generatore SWOT con Gemini"
+        }
+      ]
+    }
+  },
+  {
+    "provider": "autogen_core.agent.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "label": "ReporterAgent",
+    "description": "Agente finale che produce i file di output (JSON, CSV, PDF).",
+    "config": {
+      "name": "ReporterAgent",
+      "system_message": "Sei l'agente finale del workflow. Il tuo compito è prendere tutti i report dei prodotti analizzati e generare gli output finali per l'utente. Usa i tool 'export_json', 'export_csv', e 'generate_pdf' per creare i tre file. Alla fine, comunica all'utente i link per il download dei file generati.",
+      "llm_config": {
+        "config_list": [
+          {
+            "model": "gpt-4"
+          }
+        ]
+      },
+      "tools": [
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Esportatore Report in JSON"
+        },
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Esportatore Report in CSV"
+        },
+        {
+          "provider": "autogen_core.tools.FunctionTool",
+          "label": "Generatore Report PDF"
+        }
+      ]
+    }
+  }
+]

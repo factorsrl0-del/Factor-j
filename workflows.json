@@ -1,0 +1,118 @@
+[
+  {
+    "provider": "autogen_core.workflow.SequentialWorkflow",
+    "component_type": "workflow",
+    "version": 1,
+    "component_version": 1,
+    "label": "ParseTeam",
+    "description": "Workflow iniziale per il caricamento e la validazione del file CSV fornito dall'utente.",
+    "config": {
+      "name": "ParseTeam",
+      "sender": {
+        "provider": "autogen_core.agent.UserProxyAgent",
+        "config": {
+          "name": "user_proxy",
+          "code_execution_config": {
+            "use_docker": false
+          }
+        }
+      },
+      "receiver": {
+        "provider": "autogen_core.agent.AssistantAgent",
+        "label": "CsvAgent"
+      },
+      "summary_method": "last"
+    }
+  },
+  {
+    "provider": "autogen_core.workflow.GroupChatWorkflow",
+    "component_type": "workflow",
+    "version": 1,
+    "component_version": 1,
+    "label": "CollectionTeam",
+    "description": "Team di agenti che collaborano per raccogliere, pulire e ordinare le offerte dai vari marketplace.",
+    "config": {
+      "name": "CollectionTeam",
+      "sender": {
+        "provider": "autogen_core.agent.UserProxyAgent",
+        "config": {
+          "name": "user_proxy",
+          "code_execution_config": {
+            "use_docker": false
+          }
+        }
+      },
+      "receiver": {
+        "provider": "autogen_core.groupchat.GroupChat",
+        "config": {
+          "agents": [
+            {
+              "provider": "autogen_core.agent.AssistantAgent",
+              "label": "GtinMatcher"
+            },
+            {
+              "provider": "autogen_core.agent.AssistantAgent",
+              "label": "OfferCleaner"
+            },
+            {
+              "provider": "autogen_core.agent.AssistantAgent",
+              "label": "RankerAgent"
+            }
+          ],
+          "max_round": 6
+        }
+      },
+      "summary_method": "last"
+    }
+  },
+  {
+    "provider": "autogen_core.workflow.SequentialWorkflow",
+    "component_type": "workflow",
+    "version": 1,
+    "component_version": 1,
+    "label": "AnalysisTeam",
+    "description": "Workflow per l'analisi strategica dei dati raccolti, inclusa la generazione di SWOT.",
+    "config": {
+      "name": "AnalysisTeam",
+      "sender": {
+        "provider": "autogen_core.agent.UserProxyAgent",
+        "config": {
+          "name": "user_proxy",
+          "code_execution_config": {
+            "use_docker": false
+          }
+        }
+      },
+      "receiver": {
+        "provider": "autogen_core.agent.AssistantAgent",
+        "label": "AnalystAgent"
+      },
+      "summary_method": "last"
+    }
+  },
+  {
+    "provider": "autogen_core.workflow.SequentialWorkflow",
+    "component_type": "workflow",
+    "version": 1,
+    "component_version": 1,
+    "label": "ReportTeam",
+    "description": "Workflow finale responsabile della generazione di tutti i report (JSON, CSV, PDF).",
+    "config": {
+      "name": "ReportTeam",
+      "sender": {
+        "provider": "autogen_core.agent.UserProxyAgent",
+        "config": {
+          "name": "user_proxy",
+          "code_execution_config": {
+            "use_docker": false
+          }
+        }
+      },
+      "receiver": {
+        "provider": "autogen_core.agent.AssistantAgent",
+        "label": "ReporterAgent"
+      },
+      "summary_method": "last"
+    }
+  }
+]
