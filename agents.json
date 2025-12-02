@@ -1,0 +1,188 @@
+[
+  {
+    "provider": "autogen_agentchat.agents.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "description": "Parse CSV di Google Shopping e restituisce oggetti ProductRow",
+    "label": "CsvAgent",
+    "config": {
+      "name": "CsvAgent",
+      "model_client": {
+        "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+        "config_reference": "Gemini 2.5 Pro"
+      },
+      "workbench": {
+        "provider": "autogen_core.tools.StaticWorkbench",
+        "config": {
+          "tools": [
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Parser CSV Google Shopping"
+            }
+          ]
+        }
+      },
+      "system_message": "Sei un assistente specializzato nell'analisi di file CSV. Il tuo unico compito è usare il tool 'parse_google_shopping_csv' per estrarre i dati dei prodotti dal testo CSV fornito dall'utente. Restituisci la lista di prodotti strutturati come output e concludi con 'TERMINATE'."
+    }
+  },
+  {
+    "provider": "autogen_agentchat.agents.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "description": "Cerca offerte per GTIN su Google-Shopping, eBay-IT, Amazon-IT",
+    "label": "GtinMatcher",
+    "config": {
+      "name": "GtinMatcher",
+      "model_client": {
+        "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+        "config_reference": "Gemini 2.5 Pro"
+      },
+      "workbench": {
+        "provider": "autogen_core.tools.StaticWorkbench",
+        "config": {
+          "tools": [
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Costruttore Query Italiane"
+            },
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Ricerca Google Shopping per GTIN (SerpApi)"
+            },
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Ricerca eBay Italia per GTIN (SerpApi)"
+            },
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Ricerca Amazon Italia per GTIN (SearchApi)"
+            }
+          ]
+        }
+      },
+      "system_message": "Sei un agente e-commerce focalizzato sulla ricerca di prodotti. Per ogni prodotto ricevuto, esegui questi passaggi in ordine:\n1. Usa il tool 'build_italian_queries' per generare le query di ricerca.\n2. Per ogni GTIN/query generata, usa in parallelo i tool di ricerca ('serpapi_google_shopping_gtin', 'serpapi_ebay_it_gtin', 'searchapi_amazon_it_gtin').\n3. Aggrega tutte le offerte trovate in un'unica lista e restituiscila."
+    }
+  },
+  {
+    "provider": "autogen_agentchat.agents.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "description": "Filtra offerte fuori range, venditore estero, condizione non desiderata",
+    "label": "OfferCleaner",
+    "config": {
+      "name": "OfferCleaner",
+      "model_client": {
+        "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+        "config_reference": "Gemini 2.5 Pro"
+      },
+      "workbench": {
+        "provider": "autogen_core.tools.StaticWorkbench",
+        "config": {
+          "tools": [
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Pulitore Offerte"
+            }
+          ]
+        }
+      },
+      "system_message": "Sei un assistente meticoloso. Il tuo compito è ricevere una lista di offerte e un prodotto di riferimento. Usa il tool 'offer_cleaner' per filtrare la lista, rimuovendo le offerte che non rispettano i criteri. Restituisci la lista di offerte pulita."
+    }
+  },
+  {
+    "provider": "autogen_agentchat.agents.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "description": "Ordina per costo totale e calcola statistiche",
+    "label": "RankerAgent",
+    "config": {
+      "name": "RankerAgent",
+      "model_client": {
+        "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+        "config_reference": "Gemini 2.5 Pro"
+      },
+      "workbench": {
+        "provider": "autogen_core.tools.StaticWorkbench",
+        "config": {
+          "tools": [
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Ordinatore Offerte"
+            },
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Calcolatore Statistiche Prezzi"
+            }
+          ]
+        }
+      },
+      "system_message": "Sei un analista quantitativo. Ricevi una lista di offerte pulite. Esegui questi due compiti:\n1. Usa il tool 'rank_offers' per ordinare le offerte.\n2. Usa il tool 'compute_stats' per calcolare le statistiche dei prezzi.\nRestituisci sia la lista ordinata che le statistiche calcolate."
+    }
+  },
+  {
+    "provider": "autogen_agentchat.agents.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "description": "Genera statistiche e SWOT tramite Gemini",
+    "label": "AnalystAgent",
+    "config": {
+      "name": "AnalystAgent",
+      "model_client": {
+        "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+        "config_reference": "Gemini 2.5 Pro"
+      },
+      "workbench": {
+        "provider": "autogen_core.tools.StaticWorkbench",
+        "config": {
+          "tools": [
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Generatore SWOT con Gemini"
+            }
+          ]
+        }
+      },
+      "system_message": "Sei un analista di mercato strategico. Il tuo compito è prendere i dati aggregati di un prodotto e usare il tool 'gemini_swot' per generare un'analisi SWOT. Restituisci l'oggetto SWOT generato e concludi con 'TERMINATE'."
+    }
+  },
+  {
+    "provider": "autogen_agentchat.agents.AssistantAgent",
+    "component_type": "agent",
+    "version": 1,
+    "component_version": 1,
+    "description": "Esporta JSON, CSV e PDF di sintesi",
+    "label": "ReporterAgent",
+    "config": {
+      "name": "ReporterAgent",
+      "model_client": {
+        "provider": "autogen_ext.models.openai.OpenAIChatCompletionClient",
+        "config_reference": "Gemini 2.5 Pro"
+      },
+      "workbench": {
+        "provider": "autogen_core.tools.StaticWorkbench",
+        "config": {
+          "tools": [
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Esportatore Report in JSON"
+            },
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Esportatore Report in CSV"
+            },
+            {
+              "provider": "autogen_core.tools.FunctionTool",
+              "config_reference": "Generatore Report PDF"
+            }
+          ]
+        }
+      },
+      "system_message": "Sei l'agente finale del workflow. Il tuo compito è prendere tutti i report dei prodotti analizzati e generare gli output finali. Usa i tool 'export_json', 'export_csv', e 'generate_pdf' per creare i tre file. Alla fine, comunica i path dei file generati e concludi con 'TERMINATE'."
+    }
+  }
+]
